@@ -1,9 +1,15 @@
 from __future__ import unicode_literals, absolute_import
+<<<<<<< HEAD
 
 from django.conf import settings
 from datetime import datetime
 from django.core.management.base import BaseCommand, CommandError
 from six.moves import input
+=======
+from django.core.management.base import BaseCommand, CommandError
+from django.utils.six.moves import input
+from django.utils import timezone
+>>>>>>> 26783b0 (Use Django timezone.now instead of datetime)
 from ...registries import registry
 
 
@@ -178,7 +184,7 @@ class Command(BaseCommand):
                 es.indices.delete(old_index)
 
     def _next_index_name(self, name):
-        return '{}-{}'.format(name, datetime.now().strftime('%Y.%m.%d.%H.%M.%S'))
+        return '{}-{}'.format(name, timezone.now().strftime('%Y.%m.%d.%H.%M.%S'))
 
     def handle(self, *args, **options):
         if not options['action']:
