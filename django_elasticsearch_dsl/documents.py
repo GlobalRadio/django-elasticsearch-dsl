@@ -177,6 +177,11 @@ class DocType(DSLDocument):
             ),
         }
 
+    def _set_index(self, actions, index):
+        for action in actions:
+            action['_index'] = index
+            yield action
+
     def _get_actions(self, object_list, action):
         for object_instance in object_list:
             yield self._prepare_action(object_instance, action)
@@ -203,6 +208,11 @@ class DocType(DSLDocument):
         else:
             object_list = thing
 
+        actions = self._get_actions(object_list, action)
+        index = kwargs.pop('index')
+        if index:
+            actions = self._set_index(actions, index)
+
         return self._bulk(
             self._get_actions(object_list, action),
             parallel=parallel,
@@ -210,5 +220,4 @@ class DocType(DSLDocument):
         )
 
 
-# Alias of DocType. Need to remove DocType in 7.x
 Document = DocType
