@@ -12,8 +12,8 @@ from six import iteritems
 from .exceptions import ModelFieldNotMappedError
 from .fields import (
     BooleanField,
-    DateField,
     DEDField,
+    DateField,
     DoubleField,
     FileField,
     IntegerField,
@@ -108,13 +108,19 @@ class DocType(DSLDocument):
 
             prep_func = getattr(self, 'prepare_%s_with_related' % name, None)
             if prep_func:
-                fn = partial(prep_func, related_to_ignore=self._related_instance_to_ignore)
+                fn = partial(
+                    prep_func,
+                    related_to_ignore=self._related_instance_to_ignore
+                )
             else:
                 prep_func = getattr(self, 'prepare_%s' % name, None)
                 if prep_func:
                     fn = prep_func
                 else:
-                    fn = partial(field.get_value_from_instance, field_value_to_ignore=self._related_instance_to_ignore)
+                    fn = partial(
+                        field.get_value_from_instance,
+                        field_value_to_ignore=self._related_instance_to_ignore
+                    )
 
             fields.append((name, field, fn))
 
@@ -148,7 +154,9 @@ class DocType(DSLDocument):
             )
 
     def bulk(self, actions, **kwargs):
-        response = bulk(client=self._get_connection(), actions=actions, **kwargs)
+        response = bulk(
+            client=self._get_connection(), actions=actions, **kwargs
+        )
         # send post index signal
         post_index.send(
             sender=self.__class__,
@@ -161,9 +169,13 @@ class DocType(DSLDocument):
     def parallel_bulk(self, actions, **kwargs):
         if self.django.queryset_pagination and 'chunk_size' not in kwargs:
             kwargs['chunk_size'] = self.django.queryset_pagination
-        bulk_actions = parallel_bulk(client=self._get_connection(), actions=actions, **kwargs)
-        # As the `parallel_bulk` is lazy, we need to get it into `deque` to run it instantly
-        # See https://discuss.elastic.co/t/helpers-parallel-bulk-in-python-not-working/39498/2
+        bulk_actions = parallel_bulk(
+            client=self._get_connection(), actions=actions, **kwargs
+        )
+
+        # As the `parallel_bulk` is lazy, we need to get it into `deque`
+        # to run it instantly. See:
+        # https://discuss.elastic.co/t/helpers-parallel-bulk-in-python-not-working/39498/2
         deque(bulk_actions, maxlen=0)
         # Fake return value to emulate bulk() since we don't have a result yet,
         # the result is currently not used upstream anyway.
@@ -188,6 +200,11 @@ class DocType(DSLDocument):
             ),
         }
 
+    def _set_index(self, actions, index):
+        for action in actions:
+            action['_index'] = index
+            yield action
+
     def _get_actions(self, object_list, action):
         for object_instance in object_list:
             if action == 'delete' or self.should_index_object(object_instance):
@@ -208,7 +225,9 @@ class DocType(DSLDocument):
         """
         return True
 
-    def update(self, thing, refresh=None, action='index', parallel=False, **kwargs):
+    def update(
+        self, thing, refresh=None, action='index', parallel=False, **kwargs
+    ):
         """
         Update each document in ES for a model, iterable of models or queryset
         """
@@ -222,11 +241,12 @@ class DocType(DSLDocument):
         else:
             object_list = thing
 
-        return self._bulk(
-            self._get_actions(object_list, action),
-            parallel=parallel,
-            **kwargs
-        )
+        actions = self._get_actions(object_list, action)
+        index = kwargs.pop('index')
+        if index:
+            actions = self._set_index(actions, index)
+
+        return self.bulk(actions, **kwargs)
 
 
 # Alias of DocType. Need to remove DocType in 7.x
