@@ -246,7 +246,11 @@ class DocType(DSLDocument):
         if index:
             actions = self._set_index(actions, index)
 
-        return self.bulk(actions, **kwargs)
+        return self._bulk(
+            self._get_actions(object_list, action),
+            parallel=parallel,
+            **kwargs
+        )
 
 
 # Alias of DocType. Need to remove DocType in 7.x
