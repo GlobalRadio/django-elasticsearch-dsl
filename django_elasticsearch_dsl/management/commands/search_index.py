@@ -72,7 +72,9 @@ class Command(BaseCommand):
             dest='parallel',
             help='Run populate/rebuild update single threaded'
         )
-        parser.set_defaults(parallel=getattr(settings, 'ELASTICSEARCH_DSL_PARALLEL', False))
+        parser.set_defaults(
+                parallel=getattr(settings, 'ELASTICSEARCH_DSL_PARALLEL', False)
+        )
         parser.add_argument(
             '--refresh',
             action='store_true',
@@ -155,45 +157,48 @@ class Command(BaseCommand):
         self._create(models, options)
         self._populate(models, options)
 
-
     def _reindex(self, models, options):
         for doc in registry.get_documents(models):
             doc_instance = doc()
-            es = doc_instance.connection
-
-            alias = doc._doc_type.index
-
+            es = doc_instance._get_connection()
+            alias = doc._index
             next_index = self._next_index_name(alias)
             doc_instance.init(next_index)
-            self.stdout.write("Creating index '{}'".format(next_index))
+            self.stdout.write(f"Creating index '{next_index}'")
 
             qs = doc_instance.get_queryset()
-            self.stdout.write("Indexing {} '{}' objects".format(
-                qs.count(), doc._doc_type.model.__name__)
+            self.stdout.write(
+                f"Indexing {qs.count()} \
+                        '{doc.django.model.__name__}' objects"
             )
             doc_instance.update(qs, index=next_index)
             es.indices.refresh(index=next_index)
 
-            self.stdout.write("Updating alias '{}' -> '{}'".format(alias, next_index))
+            self.stdout.write(
+                f"Updating alias '{alias}' -> '{next_index}'"
+            )
             es.indices.put_alias(next_index, alias)
             es.indices.update_aliases(body={
                 'actions': [
-                    {'remove': {'alias': alias, 'index': '{}-*'.format(alias)}},
+                    {'remove': {'alias': alias, 'index': f'{alias}-*'}},
                     {'add': {'alias': alias, 'index': next_index}},
                 ]
             })
 
-            old_indices = [index for index in es.indices.get("{}-*".format(alias)) if index != next_index]
+            old_indices = [
+                index for index in es.indices.get(f'{alias}-*')
+                if index != next_index
+            ]
             for old_index in old_indices:
                 es.indices.delete(old_index)
 
     def _next_index_name(self, name):
-        return '{}-{}'.format(name, timezone.now().strftime('%Y.%m.%d.%H.%M.%S'))
+        return f"{name}-{timezone.now().strftime('%Y.%m.%d.%H.%M.%S')}"
 
     def handle(self, *args, **options):
         if not options['action']:
             raise CommandError(
-                "No action specified. Must be one of"
+                'No action specified. Must be one of'
                 " '--create','--populate', '--delete' or '--rebuild' ."
             )
 
@@ -212,6 +217,7 @@ class Command(BaseCommand):
             self._reindex(models, options)
         else:
             raise CommandError(
-                "Invalid action. Must be one of"
-                " '--create','--populate', '--delete', '--rebuild' or '--reindex' ."
+                'Invalid action. Must be one of'
+                " '--create','--populate', '--delete', '--rebuild' \
+                        or '--reindex' ."
             )

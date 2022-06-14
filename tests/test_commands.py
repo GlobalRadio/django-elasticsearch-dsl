@@ -1,5 +1,5 @@
 from mock import DEFAULT, Mock, patch
-from unittest import TestCase
+from unittest import TestCase, skipUnless
 
 from django.core.management.base import CommandError
 from django.core.management import call_command
@@ -8,15 +8,18 @@ from six import StringIO
 from django_elasticsearch_dsl import Index
 from django_elasticsearch_dsl.management.commands.search_index import Command
 from django_elasticsearch_dsl.registries import DocumentRegistry
+from django_elasticsearch_dsl.test import ESTestCase, is_es_online
 
 from .fixtures import WithFixturesMixin
 
 
-class SearchIndexTestCase(WithFixturesMixin, TestCase):
+class SearchIndexTestCase(WithFixturesMixin, TestCase, ESTestCase):
     def _mock_setup(self):
         # Mock Patch object
         patch_registry = patch(
-            'django_elasticsearch_dsl.management.commands.search_index.registry', self.registry)
+            'django_elasticsearch_dsl.management.commands.search_index.registry', 
+            self.registry
+        )
 
         patch_registry.start()
 
@@ -29,6 +32,8 @@ class SearchIndexTestCase(WithFixturesMixin, TestCase):
         self.addCleanup(patch.stopall)
 
     def setUp(self):
+        super(SearchIndexTestCase, self).setUp()
+
         self.out = StringIO()
         self.registry = DocumentRegistry()
         self.index_a = Index('foo')
@@ -132,7 +137,6 @@ class SearchIndexTestCase(WithFixturesMixin, TestCase):
         self.doc_c1.update.assert_called_once_with(self.doc_c1_qs.iterator(), **expected_kwargs)
 
     def test_rebuild_indices(self):
-
         with patch.multiple(
             Command, _create=DEFAULT, _delete=DEFAULT, _populate=DEFAULT
         ) as handles:
@@ -143,7 +147,6 @@ class SearchIndexTestCase(WithFixturesMixin, TestCase):
             handles['_populate'].assert_called()
 
     def test_rebuild_indices_aborted(self):
-
         with patch.multiple(
             Command, _create=DEFAULT, _delete=DEFAULT, _populate=DEFAULT
         ) as handles:
@@ -152,3 +155,8 @@ class SearchIndexTestCase(WithFixturesMixin, TestCase):
             handles['_delete'].assert_called()
             handles['_create'].assert_not_called()
             handles['_populate'].assert_not_called()
+
+    @skipUnless(is_es_online(), 'Elasticsearch is offline')
+    def test_reindex_zero_downtime(self):
+        # NOTE: Stub!
+        call_command('search_index', stdout=self.out, action='reindex')
