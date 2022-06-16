@@ -161,7 +161,7 @@ class Command(BaseCommand):
         for doc in registry.get_documents(models):
             doc_instance = doc()
             es = doc_instance._get_connection()
-            alias = doc._index
+            alias = str(doc._index)
             next_index = self._next_index_name(alias)
             doc_instance.init(next_index)
             self.stdout.write(f"Creating index '{next_index}'")
@@ -178,6 +178,7 @@ class Command(BaseCommand):
                 f"Updating alias '{alias}' -> '{next_index}'"
             )
             es.indices.put_alias(next_index, alias)
+
             es.indices.update_aliases(body={
                 'actions': [
                     {'remove': {'alias': alias, 'index': f'{alias}-*'}},
