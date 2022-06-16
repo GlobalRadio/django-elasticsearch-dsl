@@ -172,6 +172,13 @@ class Command(BaseCommand):
                         '{doc.django.model.__name__}' objects"
             )
             doc_instance.update(qs, index=next_index)
+
+            es.indices.put_settings(body={
+                "index": {
+                    "max_shingle_diff": 10
+                }
+            })
+
             es.indices.refresh(index=next_index)
 
             self.stdout.write(
