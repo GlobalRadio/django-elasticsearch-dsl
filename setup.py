@@ -8,7 +8,7 @@ try:
 except ImportError:
     from distutils.core import setup
 
-version = '6.5.0'
+version = '6.1.0'
 
 if sys.argv[-1] == 'publish':
     try:
