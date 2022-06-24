@@ -152,7 +152,7 @@ class Command(BaseCommand):
             doc_instance = doc()
             es = doc_instance._get_connection()
 
-            alias = str(doc._index)
+            alias = doc._index._name
 
             next_index = self._next_index_name(alias)
             doc_instance.init(next_index)
