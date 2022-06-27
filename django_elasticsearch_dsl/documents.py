@@ -214,7 +214,7 @@ class DocType(DSLDocument):
             actions = self._set_index(actions, index)
 
         return self._bulk(
-            self._get_actions(object_list, action),
+            actions,
             parallel=parallel,
             **kwargs
         )
