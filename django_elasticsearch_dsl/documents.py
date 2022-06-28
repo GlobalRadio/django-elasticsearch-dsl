@@ -220,4 +220,5 @@ class DocType(DSLDocument):
         )
 
 
+# Alias of DocType. Need to remove DocType in 7.x
 Document = DocType
