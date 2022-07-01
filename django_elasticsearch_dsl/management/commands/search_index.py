@@ -150,9 +150,9 @@ class Command(BaseCommand):
     def _reindex(self, models, options):
         for doc in registry.get_documents(models):
             doc_instance = doc()
-            es = doc_instance.connection
+            es = doc_instance._get_connection()
 
-            alias = doc._doc_type.index
+            alias = doc._index._name
 
             next_index = self._next_index_name(alias)
             doc_instance.init(next_index)
@@ -160,7 +160,7 @@ class Command(BaseCommand):
 
             qs = doc_instance.get_queryset()
             self.stdout.write("Indexing {} '{}' objects".format(
-                qs.count(), doc._doc_type.model.__name__)
+                qs.count(), doc.django.model.__name__)
             )
             doc_instance.update(qs, index=next_index)
             es.indices.refresh(index=next_index)
